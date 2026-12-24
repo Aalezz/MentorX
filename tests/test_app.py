@@ -2,6 +2,7 @@
 import io
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import docx
@@ -21,10 +22,11 @@ SHOWN = {"question": "What do plants absorb?", "options": ["Sound", "Light", "Sa
 @pytest.fixture
 def ollama():
     class Handler(BaseHTTPRequestHandler):
-        requests, reply, status = [], "an answer", 200
+        requests, reply, status, delay = [], "an answer", 200, 0
 
         def do_POST(self):
             Handler.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            time.sleep(Handler.delay)
             self.send_response(Handler.status)
             self.end_headers()
             self.wfile.write(json.dumps({"message": {"content": Handler.reply}}).encode())
@@ -52,7 +54,7 @@ def test_question_is_answered_from_the_material(client, ollama):
     body = client.post("/api/ask-question", json={"question": "What is a cell?", "context": "Cells are units."}).json
     assert body == {"answer": "an answer"}
     assert "Cells are units." in ollama.requests[0]["messages"][1]["content"]
-    assert ollama.requests[0]["model"] == "mistral:7b"
+    assert ollama.requests[0]["model"] == "gemma3:4b"
 
 
 def test_arabic_is_asked_for_only_when_the_question_is_arabic(client, ollama):
@@ -89,10 +91,18 @@ def test_missing_ollama_is_reported_and_nothing_is_invented():
     assert response.status_code == 503 and "ollama serve" in response.json["error"]
 
 
+def test_slow_model_is_not_reported_as_missing(ollama, monkeypatch):
+    monkeypatch.setattr(Tutor, "wait", 0.05)
+    ollama.delay = 0.5
+    response = create_app(Tutor(ollama.url)).test_client().post(
+        "/api/ask-question", json={"question": "What is a cell?", "context": "Cells are units."})
+    assert response.status_code == 503 and "too long" in response.json["error"]
+
+
 def test_missing_model_tells_how_to_install_it(client, ollama):
     ollama.status = 404
     response = client.post("/api/ask-question", json={"question": "Why?", "context": "Because."})
-    assert "ollama pull mistral:7b" in response.json["error"]
+    assert "ollama pull gemma3:4b" in response.json["error"]
 
 
 def test_docx_and_pptx_are_read(client):

@@ -1,6 +1,6 @@
 # MentorX
 
-A study assistant that runs on your own computer. Upload your notes, then ask questions about them, get a concept explained at your level, or take a quiz. The language model is Mistral 7B through Ollama, so nothing you upload leaves your machine.
+A study assistant that runs on your own computer. Upload your notes, then ask questions about them, get a concept explained at your level, or take a quiz. The language model is Gemma 3 (4B) through Ollama, so nothing you upload leaves your machine.
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Aalezz/MentorX/blob/main/colab.ipynb) Try it on a free Google GPU without installing anything.
 
@@ -23,11 +23,13 @@ You need Python 3.10 or later and [Ollama](https://ollama.com/download).
 git clone https://github.com/Aalezz/MentorX.git
 cd MentorX
 pip install -r requirements.txt
-ollama pull mistral:7b
+ollama pull gemma3:4b
 python app.py
 ```
 
-Open http://localhost:5000. Set `OLLAMA_MODEL` to use another model, or `OLLAMA_URL` if Ollama runs elsewhere.
+Open http://localhost:5000. Set `OLLAMA_MODEL` to use another model, or `OLLAMA_URL` if Ollama runs elsewhere. The model is a 3.3 GB download and also runs without a graphics card, slowly.
+
+**Why Gemma 3.** The capstone used Mistral 7B. Asked the same Arabic question about the same notes, Mistral invented the terms and Gemma answered correctly. That is a small check, not a benchmark.
 
 ## Tests
 

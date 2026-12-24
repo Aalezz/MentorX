@@ -36,7 +36,7 @@ QUIZ_SCHEMA = {
 
 
 def in_arabic(text: str) -> str:
-    """Ask for Arabic at the end of the prompt if `text` is Arabic. Mistral otherwise tends to answer in English."""
+    """Ask for Arabic at the end of the prompt if `text` is Arabic. Small models otherwise often answer in English."""
     arabic, latin = len(re.findall(r"[\u0621-\u064A]", text)), len(re.findall(r"[A-Za-z]", text))
     return "\n\nWrite in Arabic. اكتب بالعربية." if arabic > latin else ""
 
@@ -46,9 +46,11 @@ class ModelUnavailable(RuntimeError):
 
 
 class Tutor:
+    wait = 600  # seconds; a computer without a graphics card can need minutes
+
     def __init__(self, url: str | None = None, model: str | None = None):
         self.url = url or os.getenv("OLLAMA_URL", "http://localhost:11434")
-        self.model = model or os.getenv("OLLAMA_MODEL", "mistral:7b")
+        self.model = model or os.getenv("OLLAMA_MODEL", "gemma3:4b")
 
     def ask(self, question: str, material: str) -> str:
         return self._chat(
@@ -62,7 +64,8 @@ class Tutor:
         if material:
             prompt = f"Study material:\n{relevant(material, concept)}\n\n{prompt}"
         return self._chat(
-            f"Explain the concept to a student. {LEVELS[level]} Use the study material if there is any.",
+            f"Explain the concept to a student. {LEVELS[level]} Use the study material if there is any. "
+            "Use at most 200 words.",
             f"{prompt}{in_arabic(concept)}",
         )
 
@@ -106,7 +109,9 @@ class Tutor:
         if schema:
             body["format"] = schema
         try:
-            response = requests.post(f"{self.url}/api/chat", json=body, timeout=(5, 300))
+            response = requests.post(f"{self.url}/api/chat", json=body, timeout=(5, self.wait))
+        except requests.ReadTimeout as error:
+            raise ModelUnavailable("The model took too long to answer. Try fewer questions or a smaller model.") from error
         except requests.RequestException as error:
             raise ModelUnavailable("Ollama is not running. Start it with: ollama serve") from error
         if response.status_code == 404:
