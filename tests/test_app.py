@@ -12,8 +12,10 @@ from app import create_app
 from mentorx.documents import key_terms, relevant
 from mentorx.tutor import Tutor
 
-QUESTION = {"question": "What do plants absorb?", "options": ["Light", "Sound", "Sand", "Oil"], "correct": 0,
-            "explanation": "Photosynthesis uses light."}
+FROM_MODEL = {"question": "What do plants absorb?", "options": ["Sound", "Light", "Sand", "Oil"],
+              "explanation": "Photosynthesis uses light.", "answer": "Light"}
+SHOWN = {"question": "What do plants absorb?", "options": ["Sound", "Light", "Sand", "Oil"], "correct": 1,
+         "explanation": "Photosynthesis uses light."}
 
 
 @pytest.fixture
@@ -68,9 +70,11 @@ def test_explanation_level_changes_the_instructions(client, ollama):
 
 
 def test_quiz_drops_malformed_questions(client, ollama):
-    ollama.reply = json.dumps({"questions": [QUESTION, {**QUESTION, "correct": 9}, {**QUESTION, "options": ["a"]}]})
+    numbered = {**FROM_MODEL, "options": ["A) Sound", "B) Light", "C) Sand", "D) Oil"], "answer": "B) Light"}
+    bad = [{**FROM_MODEL, "answer": "Water"}, {**FROM_MODEL, "options": ["Light"]}]
+    ollama.reply = json.dumps({"questions": [FROM_MODEL, *bad, numbered]})
     body = client.post("/api/generate-questions", json={"content": "Plants", "num_questions": 5}).json
-    assert body["questions"] == [QUESTION]
+    assert body["questions"] == [SHOWN, SHOWN]
     assert ollama.requests[0]["format"]["required"] == ["questions"]
 
 

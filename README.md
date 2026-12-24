@@ -11,7 +11,7 @@ MentorX was the capstone project of a team of five AI engineering students at Ba
 - **Reads** PDF, DOCX, PPTX, TXT, MD and CSV files.
 - **Answers questions** from the parts of the material that match the question.
 - **Explains concepts** at beginner, intermediate or advanced level.
-- **Writes quizzes** of 1 to 10 multiple-choice questions, with instant feedback. Questions that come back incomplete are dropped.
+- **Writes quizzes** of 1 to 10 multiple-choice questions, with instant feedback. Questions that come back incomplete, or whose answer is not one of the options, are dropped.
 
 If Ollama is not running, the app says so. It never shows made-up answers.
 

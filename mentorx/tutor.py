@@ -23,10 +23,11 @@ QUIZ_SCHEMA = {
                 "properties": {
                     "question": {"type": "string"},
                     "options": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
-                    "correct": {"type": "integer", "minimum": 0, "maximum": 3},
+                    # The model writes the reason before the answer, and the answer as text: it miscounts positions.
                     "explanation": {"type": "string"},
+                    "answer": {"type": "string"},
                 },
-                "required": ["question", "options", "correct", "explanation"],
+                "required": ["question", "options", "explanation", "answer"],
             },
         }
     },
@@ -68,8 +69,8 @@ class Tutor:
     def quiz(self, material: str, count: int, difficulty: str) -> list[dict]:
         reply = self._chat(
             f"Write exactly {count} {difficulty} multiple-choice questions about the study material, in its language. "
-            "Each has four options, one of them correct, and a short explanation. `correct` is the index of the "
-            "correct option, from 0 to 3.",
+            "Each has four options. Exactly one is correct and the other three are clearly wrong. Then give a short "
+            "explanation of why it is correct, and `answer`: the correct option, copied word for word.",
             f"Study material:\n{material[:6000]}{in_arabic(material[:6000])}",
             QUIZ_SCHEMA,
         )
@@ -77,15 +78,23 @@ class Tutor:
             questions = json.loads(reply)["questions"]
         except (json.JSONDecodeError, KeyError, TypeError) as error:
             raise ModelUnavailable("The model did not return a valid quiz. Try again.") from error
-        valid = [q for q in questions if self._is_valid(q)][:count]
+        valid = [q for q in map(self._check, questions) if q][:count]
         if not valid:
             raise ModelUnavailable("The model did not return a valid quiz. Try again.")
         return valid
 
     @staticmethod
-    def _is_valid(question: dict) -> bool:
-        options = question.get("options") or []
-        return bool(question.get("question")) and len(set(options)) == 4 and question.get("correct") in range(4)
+    def _check(item: dict) -> dict | None:
+        """Return the question with the position of its correct option, or None if it cannot be used."""
+        # Some models number the options themselves, as in "B) Light".
+        options, [answer] = (
+            [re.sub(r"^[A-Da-d1-4][).:]\s+", "", str(text).strip()) for text in texts]
+            for texts in (item.get("options") or [], [item.get("answer") or ""])
+        )
+        if not item.get("question") or len(set(options)) != 4 or answer not in options:
+            return None
+        return {"question": item["question"], "options": options, "correct": options.index(answer),
+                "explanation": item.get("explanation", "")}
 
     def _chat(self, system: str, prompt: str, schema: dict | None = None) -> str:
         body = {
