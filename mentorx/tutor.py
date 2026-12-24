@@ -1,0 +1,99 @@
+"""Answer, explain and write quizzes with a language model running locally in Ollama."""
+import json
+import os
+
+import requests
+
+from mentorx.documents import relevant
+
+LEVELS = {
+    "beginner": "Use everyday language and a simple example. Avoid technical terms, or define them.",
+    "intermediate": "Use clear language with the main technical terms.",
+    "advanced": "Give full technical depth.",
+}
+DIFFICULTIES = ("easy", "medium", "hard")
+QUIZ_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "questions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "options": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+                    "correct": {"type": "integer", "minimum": 0, "maximum": 3},
+                    "explanation": {"type": "string"},
+                },
+                "required": ["question", "options", "correct", "explanation"],
+            },
+        }
+    },
+    "required": ["questions"],
+}
+
+
+class ModelUnavailable(RuntimeError):
+    """Ollama did not give a usable answer; the message is shown to the student."""
+
+
+class Tutor:
+    def __init__(self, url: str | None = None, model: str | None = None):
+        self.url = url or os.getenv("OLLAMA_URL", "http://localhost:11434")
+        self.model = model or os.getenv("OLLAMA_MODEL", "mistral:7b")
+
+    def ask(self, question: str, material: str) -> str:
+        return self._chat(
+            "Answer the student's question using only the study material. If the material does not contain the "
+            "answer, say so. Answer in the language of the question.",
+            f"Study material:\n{relevant(material, question)}\n\nQuestion: {question}",
+        )
+
+    def explain(self, concept: str, material: str, level: str) -> str:
+        prompt = f"Concept: {concept}"
+        if material:
+            prompt = f"Study material:\n{relevant(material, concept)}\n\n{prompt}"
+        return self._chat(
+            f"Explain the concept to a student. {LEVELS[level]} Use the study material if there is any.", prompt
+        )
+
+    def quiz(self, material: str, count: int, difficulty: str) -> list[dict]:
+        reply = self._chat(
+            f"Write exactly {count} {difficulty} multiple-choice questions about the study material, in its language. "
+            "Each has four options, one of them correct, and a short explanation. `correct` is the index of the "
+            "correct option, from 0 to 3.",
+            f"Study material:\n{material[:6000]}",
+            QUIZ_SCHEMA,
+        )
+        try:
+            questions = json.loads(reply)["questions"]
+        except (json.JSONDecodeError, KeyError, TypeError) as error:
+            raise ModelUnavailable("The model did not return a valid quiz. Try again.") from error
+        valid = [q for q in questions if self._is_valid(q)][:count]
+        if not valid:
+            raise ModelUnavailable("The model did not return a valid quiz. Try again.")
+        return valid
+
+    @staticmethod
+    def _is_valid(question: dict) -> bool:
+        options = question.get("options") or []
+        return bool(question.get("question")) and len(set(options)) == 4 and question.get("correct") in range(4)
+
+    def _chat(self, system: str, prompt: str, schema: dict | None = None) -> str:
+        body = {
+            "model": self.model,
+            "stream": False,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "options": {"temperature": 0.3, "num_ctx": 8192},
+        }
+        if schema:
+            body["format"] = schema
+        try:
+            response = requests.post(f"{self.url}/api/chat", json=body, timeout=(5, 300))
+        except requests.RequestException as error:
+            raise ModelUnavailable("Ollama is not running. Start it with: ollama serve") from error
+        if response.status_code == 404:
+            raise ModelUnavailable(f"The model is not installed. Run: ollama pull {self.model}")
+        if not response.ok:
+            raise ModelUnavailable("Ollama could not answer. Check its log.")
+        return response.json()["message"]["content"].strip()
