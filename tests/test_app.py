@@ -72,7 +72,7 @@ def test_explanation_level_changes_the_instructions(client, ollama):
 
 
 def test_quiz_drops_malformed_questions(client, ollama):
-    numbered = {**FROM_MODEL, "options": ["A) Sound", "B) Light", "C) Sand", "D) Oil"], "answer": "B) Light"}
+    numbered = {**FROM_MODEL, "options": ["A) Sound", "B) Light", "C) Sand", "D) Oil”"], "answer": "B) Light"}
     bad = [{**FROM_MODEL, "answer": "Water"}, {**FROM_MODEL, "options": ["Light"]}]
     ollama.reply = json.dumps({"questions": [FROM_MODEL, *bad, numbered]})
     body = client.post("/api/generate-questions", json={"content": "Plants", "num_questions": 5}).json

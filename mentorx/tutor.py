@@ -89,9 +89,9 @@ class Tutor:
     @staticmethod
     def _check(item: dict) -> dict | None:
         """Return the question with the position of its correct option, or None if it cannot be used."""
-        # Some models number the options themselves, as in "B) Light".
+        # Some models number the options themselves, as in "B) Light", or leave a quotation mark at the end.
         options, [answer] = (
-            [re.sub(r"^[A-Da-d1-4][).:]\s+", "", str(text).strip()) for text in texts]
+            [re.sub(r"^[A-Da-d1-4][).:]\s+", "", str(text).strip(' \n"“”')) for text in texts]
             for texts in (item.get("options") or [], [item.get("answer") or ""])
         )
         if not item.get("question") or len(set(options)) != 4 or answer not in options:
