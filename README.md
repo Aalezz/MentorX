@@ -2,6 +2,8 @@
 
 A study assistant that runs on your own computer. Upload your notes, then ask questions about them, get a concept explained at your level, or take a quiz. The language model is Mistral 7B through Ollama, so nothing you upload leaves your machine.
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Aalezz/MentorX/blob/main/colab.ipynb) Try it on a free Google GPU without installing anything.
+
 MentorX was the capstone project of a team of five AI engineering students at Bahçeşehir University (December 2024 to June 2025), led by Alezz Aldumaini.
 
 ## What it does
