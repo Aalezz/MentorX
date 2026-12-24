@@ -53,6 +53,13 @@ def test_question_is_answered_from_the_material(client, ollama):
     assert ollama.requests[0]["model"] == "mistral:7b"
 
 
+def test_arabic_is_asked_for_only_when_the_question_is_arabic(client, ollama):
+    for question in ("ما هي الخلية؟", "What is a cell?"):
+        client.post("/api/ask-question", json={"question": question, "context": "Cells are units."})
+    arabic, english = (r["messages"][1]["content"] for r in ollama.requests)
+    assert arabic.endswith("Write in Arabic. اكتب بالعربية.") and english.endswith("What is a cell?")
+
+
 def test_explanation_level_changes_the_instructions(client, ollama):
     for level in ("beginner", "advanced"):
         client.post("/api/explain-concept", json={"concept": "osmosis", "level": level})

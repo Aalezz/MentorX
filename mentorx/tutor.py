@@ -1,6 +1,7 @@
 """Answer, explain and write quizzes with a language model running locally in Ollama."""
 import json
 import os
+import re
 
 import requests
 
@@ -33,6 +34,12 @@ QUIZ_SCHEMA = {
 }
 
 
+def in_arabic(text: str) -> str:
+    """Ask for Arabic at the end of the prompt if `text` is Arabic. Mistral otherwise tends to answer in English."""
+    arabic, latin = len(re.findall(r"[\u0621-\u064A]", text)), len(re.findall(r"[A-Za-z]", text))
+    return "\n\nWrite in Arabic. اكتب بالعربية." if arabic > latin else ""
+
+
 class ModelUnavailable(RuntimeError):
     """Ollama did not give a usable answer; the message is shown to the student."""
 
@@ -46,7 +53,7 @@ class Tutor:
         return self._chat(
             "Answer the student's question using only the study material. If the material does not contain the "
             "answer, say so. Answer in the language of the question.",
-            f"Study material:\n{relevant(material, question)}\n\nQuestion: {question}",
+            f"Study material:\n{relevant(material, question)}\n\nQuestion: {question}{in_arabic(question)}",
         )
 
     def explain(self, concept: str, material: str, level: str) -> str:
@@ -54,7 +61,8 @@ class Tutor:
         if material:
             prompt = f"Study material:\n{relevant(material, concept)}\n\n{prompt}"
         return self._chat(
-            f"Explain the concept to a student. {LEVELS[level]} Use the study material if there is any.", prompt
+            f"Explain the concept to a student. {LEVELS[level]} Use the study material if there is any.",
+            f"{prompt}{in_arabic(concept)}",
         )
 
     def quiz(self, material: str, count: int, difficulty: str) -> list[dict]:
@@ -62,7 +70,7 @@ class Tutor:
             f"Write exactly {count} {difficulty} multiple-choice questions about the study material, in its language. "
             "Each has four options, one of them correct, and a short explanation. `correct` is the index of the "
             "correct option, from 0 to 3.",
-            f"Study material:\n{material[:6000]}",
+            f"Study material:\n{material[:6000]}{in_arabic(material[:6000])}",
             QUIZ_SCHEMA,
         )
         try:
